@@ -1,0 +1,2321 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beam — Mobile testing URL generator</title>
+  <meta name="description" content="Turn an IPv4 address and port into a clickable link and scannable QR code so you can test your local server on a phone in seconds.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" id="metaThemeColor" content="#f3f0e8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232f55dd'/%3E%3Ccircle cx='10' cy='22' r='2.5' fill='white'/%3E%3Cpath d='M10 15.5a6.5 6.5 0 0 1 6.5 6.5M10 9.5a12.5 12.5 0 0 1 12.5 12.5' fill='none' stroke='white' stroke-width='2.7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+
+  <!-- Set the theme before first paint so there is no light/dark flash. -->
+  <script>
+    (function () {
+      var theme = 'light';
+      try {
+        var saved = localStorage.getItem('beam.theme');
+        if (saved === 'light' || saved === 'dark') {
+          theme = saved;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          theme = 'dark';
+        }
+      } catch (e) {
+        try {
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark';
+        } catch (e2) {}
+      }
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+
+  <style>
+    /* ============================================================
+       Tokens
+       ============================================================ */
+    :root {
+      color-scheme: light;
+
+      --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+
+      --bg: #f3f0e8;
+      --bg-glow-1: rgba(73, 107, 255, .17);
+      --bg-glow-2: rgba(255, 166, 87, .17);
+      --bg-dots: rgba(44, 38, 24, .13);
+
+      --surface: #fffdf9;
+      --surface-2: #f7f4ed;
+      --ink: #17191f;
+      --ink-2: #343843;
+      --muted: #686b75;
+      --faint: #96979e;
+      --line: #e6e0d4;
+      --line-strong: #d6cebf;
+
+      --accent: #2f55dd;
+      --accent-strong: #2344c4;
+      --accent-soft: #eef2ff;
+      --accent-ink: #2c4dc9;
+      --focus-ring: rgba(47, 85, 221, .18);
+      --placeholder: #7a7c85;
+
+      --input-bg: #fbf9f5;
+      --input-bg-focus: #ffffff;
+      --input-border: #ddd6c9;
+      --input-border-hover: #c5bcab;
+
+      --brand-fill: linear-gradient(145deg, #4368f3 0%, #2546c7 100%);
+      --brand-shadow: 0 8px 18px -8px rgba(42, 74, 208, .65), inset 0 1px 0 rgba(255, 255, 255, .25);
+
+      --eyebrow-bg: rgba(255, 253, 249, .72);
+      --toggle-bg: #e9e4da;
+      --toggle-thumb: #fffdf9;
+      --toggle-border: rgba(40, 33, 18, .09);
+      --toggle-shadow: 0 1px 3px rgba(40, 33, 18, .18), 0 0 0 1px rgba(40, 33, 18, .05);
+
+      --card-shadow: 0 1px 2px rgba(38, 31, 16, .04), 0 28px 70px -32px rgba(50, 40, 20, .32), 0 12px 26px -18px rgba(50, 40, 20, .16);
+
+      --warn: #875607;
+      --warn-icon: #ad6f0d;
+      --warn-border: #e3c486;
+      --warn-bg: #fdf6e6;
+      --warn-ring: rgba(190, 126, 22, .17);
+      --info: #6c6e78;
+
+      --tip-bg: #f2f5ff;
+      --tip-border: #e0e7fd;
+      --tip-text: #3e4762;
+      --tip-icon: #3f63e8;
+
+      /* The output panel stays dark in both themes, like a small console. */
+      --panel-ink: #f6f8fc;
+      --panel-muted: #9aa5b8;
+      --panel-faint: #8b96aa;
+      --panel-line: rgba(255, 255, 255, .085);
+      --panel-line-strong: rgba(255, 255, 255, .15);
+      --panel-accent: #9db2ff;
+      --panel-cta: #3d61ec;
+      --panel-cta-hover: #3153dd;
+      --panel-success: #187a5b;
+      --panel-error: #93502b;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+
+      --bg: #0b0e15;
+      --bg-glow-1: rgba(64, 96, 244, .22);
+      --bg-glow-2: rgba(255, 146, 66, .07);
+      --bg-dots: rgba(255, 255, 255, .075);
+
+      --surface: #131925;
+      --surface-2: #0f1520;
+      --ink: #f3f6fb;
+      --ink-2: #ccd4e3;
+      --muted: #98a3b7;
+      --faint: #6c788e;
+      --line: #222b3b;
+      --line-strong: #303c51;
+
+      --accent: #8ba4ff;
+      --accent-strong: #a3b8ff;
+      --accent-soft: rgba(98, 128, 255, .14);
+      --accent-ink: #9bb1ff;
+      --focus-ring: rgba(124, 153, 255, .24);
+      --placeholder: #7d899f;
+
+      --input-bg: #0d131d;
+      --input-bg-focus: #0f1622;
+      --input-border: #2a3549;
+      --input-border-hover: #3a4862;
+
+      --eyebrow-bg: rgba(19, 25, 37, .72);
+      --toggle-bg: #161e2c;
+      --toggle-thumb: #2a3650;
+      --toggle-border: rgba(255, 255, 255, .08);
+      --toggle-shadow: 0 2px 4px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .05);
+
+      --card-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 34px 80px -36px rgba(0, 0, 0, .85), 0 12px 30px -20px rgba(0, 0, 0, .7);
+
+      --warn: #f0bf75;
+      --warn-icon: #e2aa52;
+      --warn-border: #604b28;
+      --warn-bg: rgba(240, 190, 117, .07);
+      --warn-ring: rgba(240, 190, 117, .15);
+      --info: #909bb0;
+
+      --tip-bg: rgba(97, 127, 255, .08);
+      --tip-border: rgba(126, 152, 255, .16);
+      --tip-text: #bcc8df;
+      --tip-icon: #93aaff;
+
+      --panel-cta: #4063ea;
+      --panel-cta-hover: #5274ff;
+    }
+
+    /* ============================================================
+       Base
+       ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* Soft colour glows behind the page. */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(640px 460px at 88% -6%, var(--bg-glow-1), transparent 68%),
+        radial-gradient(560px 420px at 2% 16%, var(--bg-glow-2), transparent 68%);
+    }
+
+    /* Fading dot grid. */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image: radial-gradient(var(--bg-dots) 1px, transparent 1.3px);
+      background-size: 24px 24px;
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .35) 46%, transparent 80%);
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .9) 0%, rgba(0, 0, 0, .35) 46%, transparent 80%);
+    }
+
+    ::selection {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    button, input { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+    svg { display: block; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .sr-only {
+      position: absolute !important;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 20;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--ink);
+      color: var(--surface);
+      font-size: 13px;
+      font-weight: 650;
+      text-decoration: none;
+      transform: translateY(-160%);
+      transition: transform .18s ease;
+    }
+    .skip-link:focus { transform: translateY(0); }
+
+    /* ============================================================
+       Page shell, header, hero
+       ============================================================ */
+    .page {
+      position: relative;
+      z-index: 1;
+      width: min(100% - 48px, 1140px);
+      margin: 0 auto;
+      padding-bottom: 12px;
+    }
+
+    .site-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 2px 0;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--ink);
+      text-decoration: none;
+      border-radius: 12px;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--brand-fill);
+      color: #fff;
+      box-shadow: var(--brand-shadow);
+    }
+    .brand-mark svg { width: 22px; height: 22px; }
+
+    .brand-name {
+      font-size: 19px;
+      font-weight: 720;
+      letter-spacing: -.035em;
+    }
+
+    .theme-toggle {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 68px;
+      height: 36px;
+      padding: 0 8px;
+      border: 1px solid var(--toggle-border);
+      border-radius: 999px;
+      background: var(--toggle-bg);
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color .2s ease, background-color .25s ease;
+    }
+    .theme-toggle:hover { border-color: var(--line-strong); }
+    .theme-icon {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      transition: color .25s ease;
+      pointer-events: none;
+    }
+    .theme-icon svg { width: 17px; height: 17px; }
+    .theme-thumb {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--toggle-thumb);
+      box-shadow: var(--toggle-shadow);
+      transition: transform .3s cubic-bezier(.34, 1.45, .64, 1), background-color .25s ease;
+      pointer-events: none;
+    }
+    html[data-theme="dark"] .theme-thumb { transform: translateX(32px); }
+    html[data-theme="light"] .theme-sun { color: var(--ink); }
+    html[data-theme="dark"] .theme-moon { color: var(--ink); }
+
+    .hero {
+      max-width: 860px;
+      padding: clamp(22px, 2.6vw, 30px) 2px 18px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0;
+      padding: 7px 13px 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--eyebrow-bg);
+      color: var(--ink-2);
+      font-size: 11.5px;
+      font-weight: 680;
+      letter-spacing: .13em;
+      line-height: 1.3;
+      text-transform: uppercase;
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+    .eyebrow-mark {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      background: var(--accent);
+      transform: rotate(45deg);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    .hero h1 {
+      margin: 13px 0 0;
+      color: var(--ink);
+      font-size: clamp(2.5rem, 5.2vw, 3.9rem);
+      font-weight: 720;
+      letter-spacing: -.045em;
+      line-height: .99;
+    }
+    .hero h1 em {
+      font-family: var(--font-serif);
+      font-size: 1.04em;
+      font-style: italic;
+      font-weight: 500;
+      letter-spacing: -.025em;
+      color: var(--accent);
+    }
+
+    .lede {
+      margin: 14px 0 0;
+      color: var(--muted);
+      font-size: clamp(15px, 1.35vw, 16.5px);
+      line-height: 1.58;
+      text-wrap: pretty;
+    }
+
+    /* ============================================================
+       App card
+       ============================================================ */
+    .app-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+      gap: 8px;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      background: var(--surface);
+      box-shadow: var(--card-shadow);
+      transition: background-color .28s ease, border-color .28s ease, box-shadow .28s ease;
+    }
+
+    .form-panel {
+      min-width: 0;
+      padding: 28px clamp(24px, 3.2vw, 40px) 24px;
+    }
+
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .14em;
+      line-height: 1.45;
+      text-transform: uppercase;
+    }
+    .section-num {
+      color: var(--accent-ink);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: .06em;
+    }
+    .section-label.on-dark { color: rgba(255, 255, 255, .56); }
+    .section-label.on-dark .section-num { color: var(--panel-accent); }
+
+    .form-title {
+      margin: 10px 0 0;
+      color: var(--ink);
+      font-size: clamp(23px, 2.1vw, 26px);
+      font-weight: 700;
+      letter-spacing: -.035em;
+      line-height: 1.15;
+    }
+    .form-desc {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      text-wrap: pretty;
+    }
+
+    /* ============================================================
+       Form
+       ============================================================ */
+    .fields {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .field { min-width: 0; }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+      color: var(--ink-2);
+      font-size: 13px;
+      font-weight: 620;
+      letter-spacing: -.005em;
+      line-height: 1.3;
+    }
+
+    .optional-tag {
+      padding: 2px 7px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: .09em;
+      line-height: 1.35;
+      text-transform: uppercase;
+    }
+
+    .input-shell { position: relative; }
+
+    .input-icon {
+      position: absolute;
+      top: 50%;
+      left: 14px;
+      display: grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      color: var(--muted);
+      transform: translateY(-50%);
+      pointer-events: none;
+      transition: color .18s ease;
+    }
+    .input-icon svg { width: 18px; height: 18px; }
+
+    .text-input {
+      width: 100%;
+      height: 48px;
+      padding: 0 14px 0 42px;
+      border: 1.5px solid var(--input-border);
+      border-radius: 13px;
+      background: var(--input-bg);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: -.01em;
+      line-height: 1.2;
+      transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease, color .18s ease;
+    }
+    .text-input::placeholder {
+      color: var(--placeholder);
+      font-weight: 450;
+      opacity: 1;
+    }
+    .text-input:hover { border-color: var(--input-border-hover); }
+    .text-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: var(--input-bg-focus);
+      box-shadow: 0 0 0 4px var(--focus-ring);
+    }
+    .input-shell:focus-within .input-icon { color: var(--accent); }
+
+    .text-input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
+      font-variant-numeric: tabular-nums;
+    }
+    .text-input[type="number"]::-webkit-outer-spin-button,
+    .text-input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .path-prefix {
+      position: absolute;
+      top: 50%;
+      left: 15px;
+      z-index: 1;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1;
+      transform: translateY(-50%);
+      pointer-events: none;
+      transition: color .18s ease;
+    }
+    .path-input { padding-left: 29px; }
+    .path-shell:focus-within .path-prefix { color: var(--accent); }
+
+    /* Subtle amber state for invalid values and local-only addresses. */
+    .field[data-tone="warn"] .text-input {
+      border-color: var(--warn-border);
+      background: var(--warn-bg);
+    }
+    .field[data-tone="warn"] .text-input:hover { border-color: var(--warn-icon); }
+    .field[data-tone="warn"] .text-input:focus {
+      border-color: var(--warn-icon);
+      background: var(--input-bg-focus);
+      box-shadow: 0 0 0 4px var(--warn-ring);
+    }
+    .field[data-tone="warn"] .input-icon,
+    .field[data-tone="warn"] .path-prefix,
+    .field[data-tone="warn"] .path-shell:focus-within .path-prefix { color: var(--warn-icon); }
+
+    .field-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      min-height: 18px;
+      margin: 5px 1px 0;
+      color: var(--info);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .field[data-tone="warn"] .field-note { color: var(--warn); }
+    .note-text { min-width: 0; }
+
+    .note-icon {
+      display: none;
+      flex: none;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      margin-top: 2px;
+    }
+    .note-icon svg { width: 15px; height: 15px; }
+    .field[data-tone="info"] .note-icon-info { display: inline-flex; }
+    .field[data-tone="warn"] .note-icon-warn { display: inline-flex; }
+
+    .ip-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ip-choices[hidden] { display: none; }
+    .ip-choice {
+      padding: 7px 11px;
+      border: 1.5px solid var(--input-border);
+      border-radius: 10px;
+      background: var(--input-bg);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .ip-choice:hover { border-color: var(--accent); }
+
+    /* Protocol segmented control */
+    .segmented {
+      display: flex;
+      gap: 2px;
+      height: 48px;
+      padding: 4px;
+      border: 1.5px solid var(--input-border);
+      border-radius: 13px;
+      background: var(--input-bg);
+      transition: border-color .18s ease, background-color .18s ease;
+    }
+    .segmented:hover { border-color: var(--input-border-hover); }
+    .segmented label {
+      position: relative;
+      flex: 1 1 0;
+      height: 100%;
+      border-radius: 9px;
+      cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    /* The real radio covers its whole segment, so clicks, taps and tests hit a native control. */
+    .segmented input {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .segmented label > span {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      border-radius: 9px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+      transition: color .18s ease, background-color .18s ease, box-shadow .18s ease;
+    }
+    .segmented label:hover > span { color: var(--ink); }
+    .segmented input:checked + span {
+      background: var(--ink);
+      color: var(--surface-2);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .18), inset 0 1px 0 rgba(255, 255, 255, .12);
+    }
+    .segmented label:hover input:checked + span { color: var(--surface-2); }
+    .segmented input:focus-visible { outline: none; }
+    .segmented input:focus-visible + span {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .lan-tip {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      margin: 13px 0 0;
+      padding: 9px 12px;
+      border: 1px solid var(--tip-border);
+      border-radius: 12px;
+      background: var(--tip-bg);
+      color: var(--tip-text);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .lan-tip svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-top: 1px;
+      color: var(--tip-icon);
+    }
+
+    /* ============================================================
+       Output panel
+       ============================================================ */
+    .output-panel {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 26px clamp(22px, 2.6vw, 30px) 22px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, .08);
+      border-radius: 22px;
+      background:
+        radial-gradient(420px 240px at 100% 0%, rgba(82, 112, 255, .24), transparent 68%),
+        linear-gradient(155deg, #121722 0%, #0d1119 100%);
+      color: var(--panel-ink);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+    }
+    html[data-theme="dark"] .output-panel {
+      border-color: rgba(255, 255, 255, .07);
+      background:
+        radial-gradient(420px 240px at 100% 0%, rgba(82, 112, 255, .2), transparent 68%),
+        linear-gradient(155deg, #0f141e 0%, #0a0e15 100%);
+    }
+
+    .output-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 26px;
+      padding: 0 10px 0 9px;
+      border: 1px solid rgba(255, 255, 255, .09);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .055);
+      color: var(--panel-muted);
+      font-size: 11.5px;
+      font-weight: 620;
+      letter-spacing: .01em;
+      line-height: 1;
+      white-space: nowrap;
+      transition: color .2s ease, background-color .2s ease, border-color .2s ease;
+    }
+    .status-dot {
+      position: relative;
+      flex: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .status-chip[data-tone="idle"] { color: #9ba6b9; }
+    .status-chip[data-tone="ready"] {
+      border-color: rgba(88, 208, 158, .24);
+      background: rgba(61, 190, 137, .1);
+      color: #a9efd0;
+    }
+    .status-chip[data-tone="ready"] .status-dot {
+      background: #4fda9f;
+      box-shadow: 0 0 0 3px rgba(79, 218, 159, .15);
+    }
+    .status-chip[data-tone="warn"] {
+      border-color: rgba(243, 183, 97, .25);
+      background: rgba(243, 183, 97, .1);
+      color: #ffd18d;
+    }
+    .status-chip[data-tone="warn"] .status-dot {
+      background: #f3b761;
+      box-shadow: 0 0 0 3px rgba(243, 183, 97, .14);
+    }
+    .status-chip[data-tone="error"] {
+      border-color: rgba(255, 145, 96, .24);
+      background: rgba(255, 145, 96, .1);
+      color: #ffc7a6;
+    }
+    .status-chip[data-tone="error"] .status-dot {
+      background: #ff9b6a;
+      box-shadow: 0 0 0 3px rgba(255, 155, 106, .14);
+    }
+
+    /* URL preview / link */
+    .url-box {
+      position: relative;
+      margin-top: 12px;
+      border: 1px solid var(--panel-line-strong);
+      border-radius: 15px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, .065), rgba(255, 255, 255, .03));
+      transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease;
+    }
+    .url-box[data-state="draft"] {
+      border-color: var(--panel-line);
+      background: rgba(255, 255, 255, .028);
+    }
+    .url-box[data-state="ready"]:hover {
+      border-color: rgba(158, 178, 255, .55);
+      box-shadow: 0 0 0 3px rgba(115, 143, 255, .1);
+    }
+    .url-box[data-state="local"] {
+      border-color: rgba(243, 183, 97, .34);
+      background: linear-gradient(180deg, rgba(243, 183, 97, .08), rgba(243, 183, 97, .03));
+    }
+    .url-box[data-state="local"]:hover {
+      border-color: rgba(243, 183, 97, .56);
+      box-shadow: 0 0 0 3px rgba(243, 183, 97, .09);
+    }
+
+    .url-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 56px;
+      padding: 12px 15px 12px 17px;
+      border-radius: 14px;
+      color: var(--panel-ink);
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+      line-height: 1.45;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .url-link:focus-visible {
+      outline: 2px solid var(--panel-accent);
+      outline-offset: 2px;
+    }
+    .url-box[data-state="draft"] .url-link { cursor: default; }
+
+    .url-parts {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .url-proto, .url-port { color: var(--panel-accent); }
+    .url-host { color: var(--panel-ink); }
+    .url-path { color: #c7d2e8; font-weight: 500; }
+    .url-box[data-state="draft"] .url-parts span { color: var(--panel-faint); }
+    .url-box[data-state="local"] .url-parts span { color: #ffd9a0; }
+
+    .url-open-icon {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      color: var(--panel-muted);
+      transition: transform .18s ease, color .18s ease, opacity .18s ease;
+    }
+    .url-box[data-state="draft"] .url-open-icon { opacity: 0; }
+    .url-box:not([data-state="draft"]) .url-link:hover .url-open-icon {
+      color: var(--panel-ink);
+      transform: translate(2px, -2px);
+    }
+    .url-box[data-state="local"] .url-link:hover .url-open-icon { color: #ffd9a0; }
+
+    /* Actions */
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 45px;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -.005em;
+      line-height: 1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .12s ease, opacity .18s ease;
+    }
+    .btn svg { flex: none; width: 17px; height: 17px; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:focus-visible,
+    .qr-retry:focus-visible {
+      outline: 2px solid var(--panel-accent);
+      outline-offset: 3px;
+    }
+    .btn:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-primary {
+      border-color: rgba(255, 255, 255, .08);
+      background: var(--panel-cta);
+      color: #fff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 10px 22px -12px rgba(64, 103, 240, .95);
+    }
+    .btn-primary:not(:disabled):hover { background: var(--panel-cta-hover); }
+    .btn-primary[data-feedback="copied"] {
+      background: var(--panel-success);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 10px 22px -12px rgba(23, 122, 91, .9);
+    }
+    .btn-primary[data-feedback="error"] {
+      background: var(--panel-error);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
+    }
+
+    .btn-face {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn[data-feedback="idle"] .face-default,
+    .btn[data-feedback="copied"] .face-copied,
+    .btn[data-feedback="error"] .face-error { display: inline-flex; }
+
+    .btn-ghost {
+      border-color: rgba(255, 255, 255, .13);
+      background: rgba(255, 255, 255, .055);
+      color: var(--panel-ink);
+    }
+    .btn-ghost:not(:disabled):hover {
+      border-color: rgba(255, 255, 255, .22);
+      background: rgba(255, 255, 255, .1);
+    }
+
+    /* QR code */
+    .qr-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 11px;
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid var(--panel-line);
+      text-align: center;
+    }
+
+    .qr-tile {
+      display: grid;
+      place-items: center;
+      width: 212px;
+      height: 212px;
+      padding: 21px;
+      border: 1px solid rgba(255, 255, 255, .13);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .04);
+      transition: box-shadow .25s ease;
+    }
+    .qr-tile[data-state="empty"] {
+      border-style: dashed;
+      border-color: rgba(255, 255, 255, .16);
+      background: rgba(255, 255, 255, .022);
+    }
+    .qr-tile[data-state="ready"] {
+      border-color: #fff;
+      background: #fff;
+      box-shadow: 0 20px 40px -20px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .06);
+    }
+
+    .qr-code {
+      grid-area: 1 / 1;
+      width: 168px;
+      height: 168px;
+      line-height: 0;
+    }
+    .qr-code img,
+    .qr-code canvas {
+      width: 168px;
+      height: 168px;
+    }
+    .qr-code img { display: block; }
+
+    .qr-placeholder {
+      grid-area: 1 / 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      height: 100%;
+      color: var(--panel-muted);
+    }
+    .qr-tile[data-state="ready"] .qr-placeholder { display: none; }
+    .qr-tile:not([data-state="ready"]) .qr-code { display: none; }
+
+    .qr-ph {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+    }
+    .qr-tile[data-state="empty"] .qr-ph-empty,
+    .qr-tile[data-state="loading"] .qr-ph-loading,
+    .qr-tile[data-state="offline"] .qr-ph-offline,
+    .qr-tile[data-state="error"] .qr-ph-error { display: flex; }
+    .qr-ph > svg { width: 30px; height: 30px; }
+    .qr-ph-empty > svg { color: var(--panel-faint); }
+    .qr-ph-offline > svg,
+    .qr-ph-error > svg { color: #e7b35e; }
+    .qr-ph-label {
+      color: var(--panel-muted);
+      font-size: 10.5px;
+      font-weight: 680;
+      letter-spacing: .1em;
+      line-height: 1.3;
+      text-transform: uppercase;
+    }
+
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2.5px solid rgba(255, 255, 255, .16);
+      border-top-color: var(--panel-accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    .qr-retry {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      margin-top: 2px;
+      padding: 0 12px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .07);
+      color: var(--panel-ink);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 620;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color .18s ease, border-color .18s ease;
+    }
+    .qr-tile[data-state="offline"] .qr-retry { display: inline-flex; }
+    .qr-retry:hover {
+      border-color: rgba(255, 255, 255, .28);
+      background: rgba(255, 255, 255, .12);
+    }
+
+    .qr-meta { max-width: 320px; }
+    .qr-title {
+      margin: 0;
+      color: var(--panel-ink);
+      font-size: 14.5px;
+      font-weight: 650;
+      letter-spacing: -.01em;
+      line-height: 1.35;
+      text-wrap: balance;
+    }
+    .qr-detail {
+      margin: 4px 0 0;
+      color: var(--panel-muted);
+      font-size: 12.5px;
+      line-height: 1.5;
+      text-wrap: pretty;
+    }
+
+    /* ============================================================
+       Footer + noscript
+       ============================================================ */
+    .site-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      padding: 14px 4px 2px;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .site-footer p {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0;
+    }
+    .site-footer svg { flex: none; width: 14px; height: 14px; opacity: .85; }
+    .footer-meta { color: var(--muted); }
+
+    .noscript {
+      margin: 16px 0 0;
+      padding: 12px 16px;
+      border: 1px solid var(--warn-border);
+      border-radius: 12px;
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    /* ============================================================
+       Motion
+       ============================================================ */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes dot-pulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(79, 218, 159, .16); }
+      50% { box-shadow: 0 0 0 5px rgba(79, 218, 159, .03); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .status-chip[data-tone="ready"] .status-dot { animation: dot-pulse 2.4s ease-out infinite; }
+    }
+
+    /* ============================================================
+       Responsive
+       ============================================================ */
+    @media (max-width: 900px) {
+      .app-card { grid-template-columns: minmax(0, 1fr); }
+      .form-panel { padding: 28px clamp(22px, 4.2vw, 38px) 26px; }
+      .output-panel { padding: 24px clamp(22px, 4.2vw, 38px) 22px; }
+      .qr-stage { margin-top: 0; }
+    }
+
+    @media (max-width: 640px) {
+      .page {
+        width: min(100% - 32px, 1140px);
+        padding-bottom: 16px;
+      }
+      .site-header { padding-top: 15px; }
+      .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
+      .hero { padding: 24px 2px 18px; }
+      .hero h1 {
+        margin-top: 15px;
+        font-size: clamp(2.05rem, 10.2vw, 3.35rem);
+      }
+      .lede { margin-top: 14px; font-size: 15px; }
+      .app-card {
+        gap: 8px;
+        padding: 8px;
+        border-radius: 26px;
+      }
+      .form-panel { padding: 24px 20px 20px; }
+      .output-panel { padding: 22px 20px 20px; border-radius: 19px; }
+      .fields { gap: 14px; margin-top: 18px; }
+      .lan-tip { margin-top: 14px; }
+      .site-footer { padding-top: 16px; }
+    }
+
+    @media (max-width: 430px) {
+      .field-row { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 380px) {
+      .form-panel { padding: 22px 17px 18px; }
+      .output-panel { padding: 20px 17px 18px; }
+      .btn { gap: 6px; padding: 0 8px; font-size: 13.5px; }
+      .btn svg { width: 16px; height: 16px; }
+      .url-link { padding: 13px 14px; font-size: 16px; }
+      .qr-tile { width: 208px; height: 208px; padding: 19px; }
+      .qr-tile .qr-code,
+      .qr-tile .qr-code img,
+      .qr-tile .qr-code canvas { width: 168px; height: 168px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip-link" href="#ipInput">Skip to the generator</a>
+
+  <div class="page">
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="Beam — back to top">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" focusable="false">
+            <circle cx="6.2" cy="17.8" r="2.1" fill="currentColor"/>
+            <path d="M6.2 11.8a6 6 0 0 1 6 6M6.2 5.8a12 12 0 0 1 12 12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-name">Beam</span>
+      </a>
+
+      <button class="theme-toggle" id="themeToggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme">
+        <span class="theme-icon theme-sun" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" focusable="false">
+            <circle cx="12" cy="12" r="3.8"/>
+            <path d="M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.8 5.8l1.4 1.4M16.8 16.8l1.4 1.4M18.2 5.8l-1.4 1.4M7.2 16.8l-1.4 1.4"/>
+          </svg>
+        </span>
+        <span class="theme-icon theme-moon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M20.2 14.1A8.4 8.4 0 0 1 9.9 3.8a8.4 8.4 0 1 0 10.3 10.3Z"/>
+          </svg>
+        </span>
+        <span class="theme-thumb" aria-hidden="true"></span>
+      </button>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="pageTitle">
+        <p class="eyebrow">
+          <span class="eyebrow-mark" aria-hidden="true"></span>
+          Mobile testing URL generator
+        </p>
+        <h1 id="pageTitle">Your local server,<br><em>on any phone.</em></h1>
+        <p class="lede">Turn an IPv4 address and port into a clickable link and scannable QR code in seconds.</p>
+      </section>
+
+      <section class="app-card" aria-label="Mobile testing URL generator">
+        <!-- ============================ Form ============================ -->
+        <form class="form-panel" id="urlForm" novalidate autocomplete="off" aria-labelledby="formTitle">
+          <div class="form-head">
+            <p class="section-label"><span class="section-num">01</span>Connection</p>
+            <h2 class="form-title" id="formTitle">Point to your server</h2>
+            <p class="form-desc">Enter the address your local server is running on.</p>
+          </div>
+
+          <div class="fields">
+            <!-- IPv4 -->
+            <div class="field" id="ipField" data-tone="info">
+              <label class="field-label" for="ipInput">IPv4 address</label>
+              <div class="input-shell">
+                <span class="input-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <circle cx="12" cy="12" r="8.5"/>
+                    <path d="M3.5 12h17M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5S9.7 5.9 12 3.5Z"/>
+                  </svg>
+                </span>
+                <input class="text-input" id="ipInput" name="ip" type="text" placeholder="IP, or paste ipconfig output" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="ipNote">
+              </div>
+              <p class="field-note" id="ipNote">
+                <span class="note-icon note-icon-info" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <circle cx="12" cy="12" r="8.6"/>
+                    <path d="M12 11v5"/>
+                    <circle cx="12" cy="8" r=".9" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+                <span class="note-icon note-icon-warn" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M10.3 4.4 2.9 17.2a1.9 1.9 0 0 0 1.7 2.8h14.8a1.9 1.9 0 0 0 1.7-2.8L13.7 4.4a2 2 0 0 0-3.4 0Z"/>
+                    <path d="M12 9.5v4"/>
+                    <circle cx="12" cy="16.7" r=".9" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+                <span class="note-text" id="ipNoteText">Use your computer’s Wi-Fi or Ethernet IP, like 192.168.1.24.</span>
+              </p>
+              <div class="ip-choices" id="ipChoices" role="group" aria-label="Detected IP addresses" hidden></div>
+            </div>
+
+            <!-- Port + protocol -->
+            <div class="field-row">
+              <div class="field" id="portField" data-tone="info">
+                <label class="field-label" for="portInput">Port</label>
+                <div class="input-shell">
+                  <span class="input-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" focusable="false">
+                      <path d="M9.6 4 8 20M16 4l-1.6 16M4.5 9h16M3.5 15h16"/>
+                    </svg>
+                  </span>
+                  <input class="text-input" id="portInput" name="port" type="number" placeholder="e.g., 5500" value="5500" min="1" max="65535" step="1" inputmode="numeric" autocomplete="off" aria-describedby="portNote">
+                </div>
+                <p class="field-note" id="portNote">
+                  <span class="note-icon note-icon-info" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                      <circle cx="12" cy="12" r="8.6"/>
+                      <path d="M12 11v5"/>
+                      <circle cx="12" cy="8" r=".9" fill="currentColor" stroke="none"/>
+                    </svg>
+                  </span>
+                  <span class="note-icon note-icon-warn" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                      <path d="M10.3 4.4 2.9 17.2a1.9 1.9 0 0 0 1.7 2.8h14.8a1.9 1.9 0 0 0 1.7-2.8L13.7 4.4a2 2 0 0 0-3.4 0Z"/>
+                      <path d="M12 9.5v4"/>
+                      <circle cx="12" cy="16.7" r=".9" fill="currentColor" stroke="none"/>
+                    </svg>
+                  </span>
+                  <span class="note-text" id="portNoteText">Any port from 1–65535.</span>
+                </p>
+              </div>
+
+              <div class="field protocol-field" role="radiogroup" aria-labelledby="protocolLabel">
+                <span class="field-label" id="protocolLabel">Protocol</span>
+                <div class="segmented">
+                  <label class="segment">
+                    <input type="radio" name="protocol" id="protocolHttp" value="http" checked>
+                    <span>http://</span>
+                  </label>
+                  <label class="segment">
+                    <input type="radio" name="protocol" id="protocolHttps" value="https">
+                    <span>https://</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- File path -->
+            <div class="field" id="pathField" data-tone="info">
+              <label class="field-label" for="pathInput">File path <span class="optional-tag">Optional</span></label>
+              <div class="input-shell path-shell">
+                <span class="path-prefix" aria-hidden="true">/</span>
+                <input class="text-input path-input" id="pathInput" name="path" type="text" placeholder="e.g., index.html or about.html" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pathNote">
+              </div>
+              <p class="field-note" id="pathNote">
+                <span class="note-icon note-icon-info" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <circle cx="12" cy="12" r="8.6"/>
+                    <path d="M12 11v5"/>
+                    <circle cx="12" cy="8" r=".9" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+                <span class="note-icon note-icon-warn" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M10.3 4.4 2.9 17.2a1.9 1.9 0 0 0 1.7 2.8h14.8a1.9 1.9 0 0 0 1.7-2.8L13.7 4.4a2 2 0 0 0-3.4 0Z"/>
+                    <path d="M12 9.5v4"/>
+                    <circle cx="12" cy="16.7" r=".9" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+                <span class="note-text" id="pathNoteText">Leave empty to open the root URL.</span>
+              </p>
+            </div>
+          </div>
+
+          <p class="lan-tip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M3.5 9.2a12.6 12.6 0 0 1 17 0M6.6 12.5a8.2 8.2 0 0 1 10.8 0M9.6 15.8a3.9 3.9 0 0 1 4.8 0"/>
+              <circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/>
+            </svg>
+            <span>Your phone and this computer need to be on the same Wi-Fi network.</span>
+          </p>
+        </form>
+
+        <!-- ============================ Output ============================ -->
+        <section class="output-panel" aria-labelledby="outputLabel">
+          <div class="output-head">
+            <h2 class="section-label on-dark" id="outputLabel"><span class="section-num">02</span>Live link</h2>
+            <span class="status-chip" id="statusChip" data-tone="idle">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="statusText" aria-live="polite">Waiting</span>
+            </span>
+          </div>
+
+          <div class="url-box" id="urlBox" data-state="draft">
+            <a class="url-link" id="urlLink" target="_blank" rel="noopener noreferrer" aria-label="Generated URL preview" aria-disabled="true" tabindex="-1">
+              <span class="url-parts" id="urlParts">
+                <span class="url-proto">http://</span><span class="url-host">your-ip</span><span class="url-port">:5500</span>
+              </span>
+              <svg class="url-open-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M7 17 17 7M8.5 7H17v8.5"/>
+              </svg>
+            </a>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-primary" id="copyBtn" type="button" data-feedback="idle" disabled>
+              <span class="btn-face face-default">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <rect x="9" y="9" width="11" height="11" rx="2.5"/>
+                  <path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/>
+                </svg>
+                <span>Copy URL</span>
+              </span>
+              <span class="btn-face face-copied">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="m5 12.5 4.4 4.4L19 7.3"/>
+                </svg>
+                <span>Copied!</span>
+              </span>
+              <span class="btn-face face-error">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <circle cx="12" cy="12" r="8.5"/>
+                  <path d="M12 7.8v4.8"/>
+                  <circle cx="12" cy="16" r=".9" fill="currentColor" stroke="none"/>
+                </svg>
+                <span>Copy failed</span>
+              </span>
+            </button>
+
+            <button class="btn btn-ghost" id="openBtn" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M7 17 17 7M8.5 7H17v8.5"/>
+              </svg>
+              <span>Open URL</span>
+            </button>
+          </div>
+
+          <div class="qr-stage">
+            <div class="qr-tile" id="qrTile" data-state="empty" role="group" aria-label="QR code">
+              <div class="qr-code" id="qrCode" role="img" aria-label="QR code preview"></div>
+              <div class="qr-placeholder" id="qrPlaceholder">
+                <div class="qr-ph qr-ph-empty">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.3"/>
+                    <rect x="14" y="3.5" width="6.5" height="6.5" rx="1.3"/>
+                    <rect x="3.5" y="14" width="6.5" height="6.5" rx="1.3"/>
+                    <path d="M6.8 6.8h.1M17.3 6.8h.1M6.8 17.3h.1M14 14h2.5v2.5H14zM18.5 14h2v2M14 19.5h2M18.5 18.5h2v2h-2"/>
+                  </svg>
+                  <span class="qr-ph-label">QR preview</span>
+                </div>
+                <div class="qr-ph qr-ph-loading" role="status">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span class="qr-ph-label">Generating code</span>
+                </div>
+                <div class="qr-ph qr-ph-offline">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M10.3 4.4 2.9 17.2a1.9 1.9 0 0 0 1.7 2.8h14.8a1.9 1.9 0 0 0 1.7-2.8L13.7 4.4a2 2 0 0 0-3.4 0Z"/>
+                    <path d="M12 9.5v4"/>
+                    <circle cx="12" cy="16.7" r=".9" fill="currentColor" stroke="none"/>
+                  </svg>
+                  <span class="qr-ph-label">QR unavailable</span>
+                </div>
+                <div class="qr-ph qr-ph-error">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <path d="M10.3 4.4 2.9 17.2a1.9 1.9 0 0 0 1.7 2.8h14.8a1.9 1.9 0 0 0 1.7-2.8L13.7 4.4a2 2 0 0 0-3.4 0Z"/>
+                    <path d="M12 9.5v4"/>
+                    <circle cx="12" cy="16.7" r=".9" fill="currentColor" stroke="none"/>
+                  </svg>
+                  <span class="qr-ph-label">Link too long</span>
+                </div>
+                <button class="qr-retry" id="qrRetry" type="button">Try again</button>
+              </div>
+            </div>
+
+            <div class="qr-meta" id="qrMeta" aria-live="polite">
+              <p class="qr-title" id="qrTitle">Your QR code will appear here</p>
+              <p class="qr-detail" id="qrDetail">Finish the link above, then scan it with your phone.</p>
+            </div>
+          </div>
+
+          <div class="sr-only" id="liveRegion" role="status" aria-live="polite" aria-atomic="true"></div>
+        </section>
+      </section>
+
+      <noscript>
+        <p class="noscript">Beam needs JavaScript enabled to build your link and QR code.</p>
+      </noscript>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/>
+          <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>
+        </svg>
+        <span>Runs entirely in your browser — your address never leaves this page.</span>
+      </p>
+      <p class="footer-meta">Made for quick local checks.</p>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ============================================================
+         Constants + elements
+         ============================================================ */
+      const IP_STORAGE_KEY = 'beam.lastIp';
+      const THEME_STORAGE_KEY = 'beam.theme';
+      const QR_RENDER_SIZE = 336; // Rendered at 2x, displayed at 168px for crisp edges on phones.
+      const COPY_FEEDBACK_MS = 1900;
+      const COPY_ERROR_MS = 2400;
+
+      const IP_HELP = 'Use your computer’s Wi-Fi or Ethernet IP, like 192.168.1.24.';
+      const LOOPBACK_HELP = 'That’s this computer only. Phones need your computer’s LAN IP instead (e.g., 192.168.1.24).';
+      const WILDCARD_HELP = '0.0.0.0 points back to this computer. Use your computer’s LAN IP (e.g., 192.168.1.24) for phones.';
+      const IP_URL_HELP = 'Enter only the IP address — no http://, port, or path.';
+      const IP_RANGE_HELP = 'Each of the four numbers must be between 0 and 255 (no leading zeros).';
+      const IPV6_HELP = 'IPv6 isn’t supported here. Use an IPv4 address, like 192.168.1.24.';
+      const IP_FORMAT_HELP = 'Use four numbers from 0 to 255, like 192.168.1.24.';
+      const PORT_HELP = 'Any port from 1–65535.';
+      const PORT_EMPTY_HELP = 'Enter a port number from 1 to 65535.';
+      const PORT_WHOLE_HELP = 'Use a whole number from 1 to 65535.';
+      const PORT_RANGE_HELP = 'Port must be between 1 and 65535.';
+      const PATH_HELP = 'Leave empty to open the root URL.';
+      const PATH_ERROR_HELP = 'That file path can’t be used. Try removing unusual characters.';
+
+      const byId = (id) => document.getElementById(id);
+
+      const els = {
+        themeToggle: byId('themeToggle'),
+        metaThemeColor: byId('metaThemeColor'),
+        form: byId('urlForm'),
+        ip: byId('ipInput'),
+        port: byId('portInput'),
+        path: byId('pathInput'),
+        ipField: byId('ipField'),
+        portField: byId('portField'),
+        pathField: byId('pathField'),
+        ipNoteText: byId('ipNoteText'),
+        ipChoices: byId('ipChoices'),
+        portNoteText: byId('portNoteText'),
+        pathNoteText: byId('pathNoteText'),
+        protocols: Array.prototype.slice.call(document.querySelectorAll('input[name="protocol"]')),
+        statusChip: byId('statusChip'),
+        statusText: byId('statusText'),
+        urlBox: byId('urlBox'),
+        urlLink: byId('urlLink'),
+        urlParts: byId('urlParts'),
+        copyBtn: byId('copyBtn'),
+        openBtn: byId('openBtn'),
+        qrTile: byId('qrTile'),
+        qrCode: byId('qrCode'),
+        qrRetry: byId('qrRetry'),
+        qrTitle: byId('qrTitle'),
+        qrDetail: byId('qrDetail'),
+        liveRegion: byId('liveRegion')
+      };
+
+      const app = {
+        url: null,
+        parts: null,
+        ipCheck: null,
+        portCheck: null,
+        pathCheck: null,
+        qrLib: 'idle', // idle | loading | ready | failed
+        qrRenderedUrl: null,
+        qrFailedUrl: null,
+        copiedUrl: null,
+        notice: null
+      };
+
+      let copyResetTimer = null;
+
+      /* ============================================================
+         Storage (safe in private mode / restricted file origins)
+         ============================================================ */
+      function storageGet(key) {
+        try { return window.localStorage.getItem(key); } catch (err) { return null; }
+      }
+      function storageSet(key, value) {
+        try { window.localStorage.setItem(key, value); } catch (err) {}
+      }
+      function storageRemove(key) {
+        try { window.localStorage.removeItem(key); } catch (err) {}
+      }
+
+      /* ============================================================
+         Smart IPv4 extraction
+         ============================================================ */
+      function ipKind(ip) {
+        const p = ip.split('.').map(Number);
+        if (p[0] === 127) return 'loopback';
+        if (p[0] === 169 && p[1] === 254) return 'linklocal';
+        if (p[0] === 10 || (p[0] === 192 && p[1] === 168) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31)) return 'private';
+        return 'public';
+      }
+
+      // Returns { best, choices, port }. best is null when nothing is found or it's a tie.
+      function extractIp(text) {
+        const found = new Map();
+        let adapter = '';
+        let carried = '';
+        String(text).split(/\r\n|\r|\n/).forEach(function (line) {
+          const head = line.match(/adapter\s+(.+?):\s*$/i) || line.match(/^\d+:\s*([\w.@-]+):/) || line.match(/^([\w.-]+):\s+flags=/);
+          if (head) { adapter = head[1]; carried = ''; }
+
+          const runs = /\d+(?:\.\d+)+/g;
+          const bare = /^\s*[\d.]+(\([^)]*\))?\s*$/.test(line); // wrapped gateway / DNS line
+          let match;
+          while ((match = runs.exec(line))) {
+            const ip = match[0];
+            if (!isValidIpv4(ip) || /[a-z]/i.test(line.charAt(match.index - 1))) continue;
+            const labels = line.slice(0, match.index).match(/ipv4|ip address|inet addr|\binet\b|\bsrc\b|subnet|mask|gateway|dns|dhcp|wins|broadcast|bcast|\bbrd\b|\bvia\b|name ?server|peer|version/gi);
+            const label = labels ? labels[labels.length - 1].toLowerCase() : (bare ? carried : '');
+            const host = /^(ipv4|ip address|inet addr|inet|src)$/.test(label);
+            if ((label && !host) || ip === '0.0.0.0' || ip.indexOf('255.') === 0) continue;
+
+            const kind = ipKind(ip);
+            const score = (kind === 'private' || kind === 'public' ? 100 : 0) + (host ? 10 : 0) +
+              (kind === 'private' || kind === 'linklocal' ? 1 : 0);
+            const old = found.get(ip);
+            if (!old || score > old.score) found.set(ip, { ip: ip, score: score, adapter: adapter });
+          }
+
+          const own = line.match(/subnet|mask|gateway|dns|dhcp|wins|name ?server/i);
+          if (own) carried = own[0].toLowerCase();
+          else if (!bare) carried = '';
+        });
+
+        const all = Array.from(found.values()).sort(function (a, b) { return b.score - a.score; });
+        const top = all.filter(function (c) { return c.score === all[0].score; });
+        const port = String(text).match(/(?:\d+\.\d+\.\d+\.\d+|localhost):(\d{1,5})\b/i);
+        let best = top.length === 1 ? top[0].ip : null;
+        if (!all.length && /^\s*([a-z]+:\/\/)?localhost(:\d+)?(\/\S*)?\s*$/i.test(text)) best = 'localhost';
+        return { best: best, choices: top.length > 1 ? top : [], port: port ? port[1] : '' };
+      }
+
+      function showChoices(choices) {
+        els.ipChoices.replaceChildren();
+        choices.forEach(function (choice) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'ip-choice';
+          button.textContent = choice.ip + (choice.adapter ? ' · ' + choice.adapter : '');
+          button.addEventListener('click', function () { useIp(choice.ip, ''); els.ip.focus(); });
+          els.ipChoices.appendChild(button);
+        });
+        els.ipChoices.hidden = !choices.length;
+      }
+
+      function useIp(ip, note) {
+        els.ip.value = ip;
+        app.notice = { value: ip, message: 'Using ' + ip + '.' + note };
+        showChoices([]);
+        update();
+        persistIpFromState();
+      }
+
+      // Cleans up free-form text. Leaves the field alone if nothing clear is found.
+      function smartFill(text) {
+        const result = extractIp(text);
+        if (result.best) {
+          const note = result.port && result.port !== els.port.value.trim()
+            ? ' Port ' + result.port + ' from your text was not applied.' : '';
+          useIp(result.best, note);
+          return;
+        }
+        // Keep the original text (on one line, as the field can't hold line breaks).
+        els.ip.value = String(text).replace(/\s*[\r\n]+\s*/g, ' ').trim();
+        app.notice = {
+          value: els.ip.value,
+          message: result.choices.length
+            ? 'Multiple IP addresses detected. Choose the one to use:'
+            : 'No valid IPv4 address was detected in that text.'
+        };
+        showChoices(result.choices);
+        update();
+      }
+
+      function needsExtraction(value) {
+        const raw = value.trim();
+        return Boolean(raw) && !isValidIpv4(raw) && raw.toLowerCase() !== 'localhost' &&
+          !(app.notice && app.notice.value === raw);
+      }
+
+      function handleTransfer(event, data) {
+        const text = data ? data.getData('text/plain') : '';
+        const raw = text.trim();
+        if (!raw || isValidIpv4(raw)) return; // normal paste
+        const result = extractIp(text);
+        if (!result.best && !result.choices.length && !/\s/.test(raw)) return; // fragment, e.g. "1.24"
+        event.preventDefault();
+        smartFill(text);
+      }
+
+      /* ============================================================
+         Validation + URL construction
+         ============================================================ */
+      function isValidIpv4(value) {
+        const parts = value.split('.');
+        if (parts.length !== 4) return false;
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          if (!/^(0|[1-9]\d{0,2})$/.test(part)) return false;
+          if (Number(part) > 255) return false;
+        }
+        return true;
+      }
+
+      function checkIp(raw) {
+        if (!raw) {
+          return { state: 'empty', usable: false, persistable: false, host: '', message: IP_HELP };
+        }
+
+        if (raw.toLowerCase() === 'localhost') {
+          return { state: 'loopback', usable: true, persistable: true, host: 'localhost', message: LOOPBACK_HELP };
+        }
+
+        if (isValidIpv4(raw)) {
+          if (raw.indexOf('127.') === 0) {
+            return { state: 'loopback', usable: true, persistable: true, host: raw, message: LOOPBACK_HELP };
+          }
+          if (raw === '0.0.0.0') {
+            return { state: 'loopback', usable: true, persistable: true, host: raw, message: WILDCARD_HELP };
+          }
+          return { state: 'valid', usable: true, persistable: true, host: raw, message: IP_HELP };
+        }
+
+        const looksLikeUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ||
+          /[\/?#]/.test(raw) ||
+          /^[^:\s]+:\d+$/.test(raw);
+        if (looksLikeUrl) {
+          return { state: 'invalid', usable: false, persistable: false, host: '', message: IP_URL_HELP };
+        }
+
+        if (raw.indexOf(':') !== -1 && /^[0-9a-f:.]+$/i.test(raw)) {
+          return { state: 'invalid', usable: false, persistable: false, host: '', message: IPV6_HELP };
+        }
+
+        const octets = raw.split('.');
+        if (octets.length === 4 && octets.every(function (part) { return /^\d+$/.test(part); })) {
+          return { state: 'invalid', usable: false, persistable: false, host: '', message: IP_RANGE_HELP };
+        }
+
+        return { state: 'invalid', usable: false, persistable: false, host: '', message: IP_FORMAT_HELP };
+      }
+
+      function checkPort(raw) {
+        if (!raw) {
+          return { ok: false, value: '', message: PORT_EMPTY_HELP };
+        }
+        if (!/^\d+$/.test(raw)) {
+          return { ok: false, value: '', message: PORT_WHOLE_HELP };
+        }
+        const num = Number(raw);
+        if (!Number.isSafeInteger(num) || num < 1 || num > 65535) {
+          return { ok: false, value: '', message: PORT_RANGE_HELP };
+        }
+        return { ok: true, value: String(num), message: PORT_HELP };
+      }
+
+      function encodePathValue(value) {
+        // Keep already-encoded %XX sequences, then percent-encode everything
+        // encodeURI considers unsafe (spaces, non-ASCII characters, etc.).
+        const safe = value.replace(/%(?![0-9A-Fa-f]{2})/g, '%25');
+        return safe.split(/(%[0-9A-Fa-f]{2})/).map(function (part) {
+          return /^%[0-9A-Fa-f]{2}$/.test(part) ? part : encodeURI(part);
+        }).join('');
+      }
+
+      function checkPath(raw) {
+        let value = raw.trim();
+        if (!value) return { ok: true, suffix: '', message: PATH_HELP };
+
+        // Accept "/about.html", "\about.html" or "about.html" and always emit one leading slash.
+        value = value.replace(/\\/g, '/').replace(/^\/+/, '');
+        if (!value) return { ok: true, suffix: '', message: PATH_HELP };
+
+        try {
+          return { ok: true, suffix: '/' + encodePathValue(value), message: PATH_HELP };
+        } catch (err) {
+          return { ok: false, suffix: '', message: PATH_ERROR_HELP };
+        }
+      }
+
+      function getProtocol() {
+        for (let i = 0; i < els.protocols.length; i++) {
+          if (els.protocols[i].checked) return els.protocols[i].value;
+        }
+        return 'http';
+      }
+
+      /* ============================================================
+         Render: fields, URL, buttons, status
+         ============================================================ */
+      function setFieldState(field, input, noteTextEl, tone, message, invalid) {
+        field.dataset.tone = tone;
+        if (noteTextEl.textContent !== message) noteTextEl.textContent = message;
+        if (invalid) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+      }
+
+      function renderUrlParts(parts) {
+        const frag = document.createDocumentFragment();
+        function add(className, text) {
+          const span = document.createElement('span');
+          span.className = className;
+          span.textContent = text;
+          frag.appendChild(span);
+        }
+        add('url-proto', parts.protocol + '://');
+        add('url-host', parts.host);
+        add('url-port', ':' + parts.port);
+        if (parts.path) {
+          // Prefer wrapping at the start of the path and after slashes instead of mid-word.
+          frag.appendChild(document.createElement('wbr'));
+          const pathSpan = document.createElement('span');
+          pathSpan.className = 'url-path';
+          const segments = parts.path.split('/');
+          segments.forEach(function (segment, index) {
+            if (index > 0) {
+              pathSpan.appendChild(document.createTextNode('/'));
+              if (index < segments.length - 1) pathSpan.appendChild(document.createElement('wbr'));
+            }
+            if (segment) pathSpan.appendChild(document.createTextNode(segment));
+          });
+          frag.appendChild(pathSpan);
+        }
+        els.urlParts.replaceChildren(frag);
+      }
+
+      function resetCopyFeedback() {
+        if (copyResetTimer) {
+          window.clearTimeout(copyResetTimer);
+          copyResetTimer = null;
+        }
+        els.copyBtn.dataset.feedback = 'idle';
+        app.copiedUrl = null;
+        els.liveRegion.textContent = '';
+      }
+
+      function update() {
+        const rawIp = els.ip.value.trim();
+        const rawPort = els.port.value.trim();
+        const protocol = getProtocol();
+
+        const ipCheck = checkIp(rawIp);
+        if (app.notice && app.notice.value === rawIp) {
+          ipCheck.message = ipCheck.state === 'loopback' ? app.notice.message + ' ' + ipCheck.message : app.notice.message;
+        } else {
+          app.notice = null;
+          showChoices([]);
+        }
+        const portCheck = checkPort(rawPort);
+        const pathCheck = checkPath(els.path.value);
+
+        const displayHost = ipCheck.usable ? ipCheck.host : (rawIp && rawIp.length <= 40 && !/\s/.test(rawIp) ? rawIp : 'your-ip');
+        const displayPort = portCheck.ok ? portCheck.value : (rawPort || 'port');
+        const rawPath = els.path.value.trim().replace(/\\/g, '/').replace(/^\/+/, '');
+        const displayPath = pathCheck.ok ? pathCheck.suffix : (rawPath ? '/' + rawPath : '');
+        const pathSuffix = pathCheck.ok ? pathCheck.suffix : '';
+        const url = (ipCheck.usable && portCheck.ok && pathCheck.ok)
+          ? protocol + '://' + ipCheck.host + ':' + portCheck.value + pathSuffix
+          : null;
+
+        app.url = url;
+        app.ipCheck = ipCheck;
+        app.portCheck = portCheck;
+        app.pathCheck = pathCheck;
+
+        /* Field notes + subtle warning styling */
+        setFieldState(
+          els.ipField, els.ip, els.ipNoteText,
+          (ipCheck.state === 'invalid' || ipCheck.state === 'loopback') ? 'warn' : 'info',
+          ipCheck.message,
+          ipCheck.state === 'invalid'
+        );
+        setFieldState(
+          els.portField, els.port, els.portNoteText,
+          portCheck.ok ? 'info' : 'warn',
+          portCheck.message,
+          !portCheck.ok
+        );
+        setFieldState(
+          els.pathField, els.path, els.pathNoteText,
+          pathCheck.ok ? 'info' : 'warn',
+          pathCheck.message,
+          !pathCheck.ok
+        );
+
+        /* Live URL preview (always shown; clickable only once valid) */
+        renderUrlParts({
+          protocol: protocol,
+          host: displayHost,
+          port: displayPort,
+          path: displayPath
+        });
+
+        if (url) {
+          els.urlLink.setAttribute('href', url);
+          els.urlLink.removeAttribute('tabindex');
+          els.urlLink.removeAttribute('aria-disabled');
+          els.urlLink.setAttribute('aria-label', 'Open ' + url + ' in a new tab');
+        } else {
+          els.urlLink.removeAttribute('href');
+          els.urlLink.setAttribute('tabindex', '-1');
+          els.urlLink.setAttribute('aria-disabled', 'true');
+          els.urlLink.setAttribute('aria-label', 'Generated URL preview');
+        }
+
+        els.urlBox.dataset.state = url
+          ? (ipCheck.state === 'loopback' ? 'local' : 'ready')
+          : 'draft';
+
+        els.copyBtn.disabled = !url;
+        els.openBtn.disabled = !url;
+
+        /* Status chip */
+        let tone = 'idle';
+        let label = 'Waiting';
+        if (url) {
+          if (ipCheck.state === 'loopback') {
+            tone = 'warn';
+            label = 'Local only';
+          } else {
+            tone = 'ready';
+            label = 'Link ready';
+          }
+        } else if (!(ipCheck.state === 'empty' && portCheck.ok)) {
+          tone = 'error';
+          label = 'Check inputs';
+        }
+        els.statusChip.dataset.tone = tone;
+        if (els.statusText.textContent !== label) els.statusText.textContent = label;
+
+        /* A new URL invalidates any "Copied!" / "Copy failed" feedback. */
+        if (app.lastUrl !== url) {
+          resetCopyFeedback();
+          app.lastUrl = url;
+        }
+
+        updateQr(false);
+      }
+
+      /* ============================================================
+         QR code rendering + states
+         ============================================================ */
+      function updateQrMeta(state) {
+        let title;
+        let detail;
+
+        if (state === 'ready') {
+          if (app.ipCheck && app.ipCheck.state === 'loopback') {
+            title = 'This QR code is local-only';
+            detail = 'It only opens on this device. Use your computer’s LAN IP to scan from a phone.';
+          } else {
+            title = 'Scan with your phone camera';
+            detail = 'Opens the same link on your phone.';
+          }
+        } else if (state === 'loading') {
+          title = 'Preparing your QR code';
+          detail = 'This only takes a second.';
+        } else if (state === 'offline') {
+          title = 'QR code couldn’t load';
+          detail = 'Check your connection and try again, or use Copy or Open above.';
+        } else if (state === 'error') {
+          title = 'This link is too long for a QR code';
+          detail = 'Try a shorter file path, or use Copy or Open above.';
+        } else {
+          title = 'Your QR code will appear here';
+          detail = 'Finish the link above, then scan it with your phone.';
+        }
+
+        if (els.qrTitle.textContent !== title) els.qrTitle.textContent = title;
+        if (els.qrDetail.textContent !== detail) els.qrDetail.textContent = detail;
+      }
+
+      function setQrState(state) {
+        els.qrTile.dataset.state = state;
+        if (state === 'loading') els.qrTile.setAttribute('aria-busy', 'true');
+        else els.qrTile.removeAttribute('aria-busy');
+        updateQrMeta(state);
+      }
+
+      function clearQrElement() {
+        els.qrCode.replaceChildren();
+        els.qrCode.removeAttribute('title');
+        els.qrCode.setAttribute('aria-label', 'QR code preview');
+      }
+
+      function updateQr(force) {
+        const url = app.url;
+
+        if (!url) {
+          app.qrRenderedUrl = null;
+          app.qrFailedUrl = null;
+          clearQrElement();
+          setQrState('empty');
+          return;
+        }
+
+        if (app.qrLib === 'ready') {
+          if (!force && app.qrRenderedUrl === url) {
+            setQrState('ready');
+            return;
+          }
+          if (!force && app.qrFailedUrl === url) {
+            setQrState('error');
+            return;
+          }
+
+          clearQrElement();
+          try {
+            new window.QRCode(els.qrCode, {
+              text: url,
+              width: QR_RENDER_SIZE,
+              height: QR_RENDER_SIZE,
+              colorDark: '#10141c',
+              colorLight: '#ffffff',
+              correctLevel: window.QRCode.CorrectLevel.M
+            });
+            // qrcodejs injects a bare <img> (and a hidden canvas). The wrapper already
+            // exposes the QR as a single labelled image, so keep the internals decorative.
+            const qrImg = els.qrCode.querySelector('img');
+            if (qrImg) {
+              qrImg.setAttribute('alt', '');
+              qrImg.setAttribute('aria-hidden', 'true');
+            }
+            const qrCanvas = els.qrCode.querySelector('canvas');
+            if (qrCanvas) qrCanvas.setAttribute('aria-hidden', 'true');
+            app.qrRenderedUrl = url;
+            app.qrFailedUrl = null;
+            els.qrCode.setAttribute('aria-label', 'QR code for ' + url);
+            setQrState('ready');
+          } catch (err) {
+            app.qrRenderedUrl = null;
+            app.qrFailedUrl = url;
+            clearQrElement();
+            setQrState('error');
+          }
+          return;
+        }
+
+        app.qrRenderedUrl = null;
+        app.qrFailedUrl = null;
+        clearQrElement();
+        setQrState(app.qrLib === 'failed' ? 'offline' : 'loading');
+      }
+
+      /* ============================================================
+         QR library loader (qrcodejs via CDN, with a second CDN fallback)
+         ============================================================ */
+      const QR_SOURCES = [
+        {
+          url: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+          integrity: 'sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=='
+        },
+        {
+          url: 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js',
+          integrity: 'sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=='
+        }
+      ];
+      const QR_SOURCE_TIMEOUT_MS = 7000;
+      let qrSourceIndex = 0;
+      let qrLoadToken = 0;
+      let qrRetryCount = 0;
+
+      function loadQrLibrary(isRetry) {
+        if (typeof window.QRCode === 'function') {
+          if (app.qrLib !== 'ready') {
+            app.qrLib = 'ready';
+            updateQr(true);
+          }
+          return;
+        }
+        if (app.qrLib === 'loading') return;
+
+        app.qrLib = 'loading';
+        qrSourceIndex = 0;
+        if (isRetry) qrRetryCount += 1;
+        const token = ++qrLoadToken;
+        updateQr(true);
+
+        function tryNextSource() {
+          if (token !== qrLoadToken) return;
+
+          if (qrSourceIndex >= QR_SOURCES.length) {
+            app.qrLib = 'failed';
+            updateQr(true);
+            return;
+          }
+
+          const source = QR_SOURCES[qrSourceIndex++];
+          const script = document.createElement('script');
+          script.async = true;
+          script.src = source.url + (qrRetryCount ? '?retry=' + qrRetryCount : '');
+          script.integrity = source.integrity;
+          script.crossOrigin = 'anonymous';
+          script.referrerPolicy = 'no-referrer';
+
+          let settled = false;
+          let timer = null;
+
+          function failCurrent() {
+            if (settled) return;
+            settled = true;
+            if (timer) window.clearTimeout(timer);
+            script.remove();
+            tryNextSource();
+          }
+
+          timer = window.setTimeout(failCurrent, QR_SOURCE_TIMEOUT_MS);
+
+          script.addEventListener('load', function () {
+            if (settled) return;
+            settled = true;
+            if (timer) window.clearTimeout(timer);
+            if (typeof window.QRCode === 'function') {
+              app.qrLib = 'ready';
+              updateQr(true);
+            } else {
+              script.remove();
+              tryNextSource();
+            }
+          });
+          script.addEventListener('error', failCurrent);
+
+          document.head.appendChild(script);
+        }
+
+        tryNextSource();
+      }
+
+      /* ============================================================
+         Clipboard + copy feedback
+         ============================================================ */
+      function legacyCopy(text) {
+        const active = document.activeElement;
+        const selection = document.getSelection();
+        const previousRange = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
+        const helper = document.createElement('textarea');
+        helper.value = text;
+        helper.setAttribute('readonly', '');
+        helper.setAttribute('aria-hidden', 'true');
+        helper.style.position = 'fixed';
+        helper.style.top = '0';
+        helper.style.left = '-9999px';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+
+        helper.select();
+        helper.setSelectionRange(0, text.length);
+
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+        helper.remove();
+
+        if (selection) {
+          selection.removeAllRanges();
+          if (previousRange) selection.addRange(previousRange);
+        }
+        if (active && typeof active.focus === 'function') {
+          try { active.focus({ preventScroll: true }); }
+          catch (err) { try { active.focus(); } catch (e) {} }
+        }
+        return ok;
+      }
+
+      async function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (err) { /* fall through to the legacy path */ }
+        }
+        return legacyCopy(text);
+      }
+
+      els.copyBtn.addEventListener('click', async function () {
+        const url = app.url;
+        if (!url) return;
+
+        const ok = await copyText(url);
+        if (app.url !== url) return; // The link changed while the clipboard call was pending.
+
+        if (copyResetTimer) window.clearTimeout(copyResetTimer);
+
+        if (ok) {
+          app.copiedUrl = url;
+          els.copyBtn.dataset.feedback = 'copied';
+          els.liveRegion.textContent = 'URL copied to clipboard.';
+          copyResetTimer = window.setTimeout(resetCopyFeedback, COPY_FEEDBACK_MS);
+        } else {
+          app.copiedUrl = null;
+          els.copyBtn.dataset.feedback = 'error';
+          els.liveRegion.textContent = 'Couldn’t copy automatically. Select the URL and copy it manually.';
+          copyResetTimer = window.setTimeout(resetCopyFeedback, COPY_ERROR_MS);
+        }
+      });
+
+      els.openBtn.addEventListener('click', function () {
+        if (!app.url) return;
+        window.open(app.url, '_blank', 'noopener,noreferrer');
+      });
+
+      els.urlLink.addEventListener('click', function (event) {
+        if (!app.url) event.preventDefault();
+      });
+
+      /* ============================================================
+         Theme
+         ============================================================ */
+      const themeMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+      function currentTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      }
+
+      function applyTheme(theme, persist) {
+        document.documentElement.setAttribute('data-theme', theme);
+        const isDark = theme === 'dark';
+        const label = isDark ? 'Switch to light theme' : 'Switch to dark theme';
+        els.themeToggle.setAttribute('aria-label', label);
+        els.themeToggle.setAttribute('title', label);
+        if (els.metaThemeColor) {
+          els.metaThemeColor.setAttribute('content', isDark ? '#0b0e15' : '#f3f0e8');
+        }
+        if (persist) storageSet(THEME_STORAGE_KEY, theme);
+      }
+
+      function setupTheme() {
+        applyTheme(currentTheme(), false);
+
+        els.themeToggle.addEventListener('click', function () {
+          applyTheme(currentTheme() === 'dark' ? 'light' : 'dark', true);
+        });
+
+        if (themeMedia) {
+          const handleSystemThemeChange = function (event) {
+            // Only follow the OS when the visitor hasn't picked a theme themselves.
+            if (storageGet(THEME_STORAGE_KEY) === null) {
+              applyTheme(event.matches ? 'dark' : 'light', false);
+            }
+          };
+          if (typeof themeMedia.addEventListener === 'function') {
+            themeMedia.addEventListener('change', handleSystemThemeChange);
+          } else if (typeof themeMedia.addListener === 'function') {
+            themeMedia.addListener(handleSystemThemeChange);
+          }
+        }
+      }
+
+      /* ============================================================
+         Events + init
+         ============================================================ */
+      function persistIpFromState() {
+        const ip = app.ipCheck;
+        if (!ip) return;
+        if (ip.state === 'empty') {
+          storageRemove(IP_STORAGE_KEY);
+        } else if (ip.persistable) {
+          storageSet(IP_STORAGE_KEY, ip.host);
+        }
+      }
+
+      els.form.addEventListener('submit', function (event) {
+        event.preventDefault();
+      });
+
+      els.ip.addEventListener('input', function (event) {
+        // Some mobile keyboards and autofill insert whole blocks without a paste event.
+        const bulk = event.inputType === 'insertReplacementText' || (event.data && event.data.length > 6);
+        if (bulk && needsExtraction(els.ip.value)) {
+          smartFill(els.ip.value);
+          return;
+        }
+        update();
+        persistIpFromState();
+      });
+      els.ip.addEventListener('paste', function (event) {
+        handleTransfer(event, event.clipboardData);
+      });
+      els.ip.addEventListener('drop', function (event) {
+        handleTransfer(event, event.dataTransfer);
+      });
+      // Typed text is cleaned on Enter or when leaving the field, never mid-typing.
+      els.ip.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter' && needsExtraction(els.ip.value)) smartFill(els.ip.value);
+      });
+      els.port.addEventListener('input', update);
+      els.path.addEventListener('input', update);
+      els.protocols.forEach(function (radio) {
+        radio.addEventListener('change', update);
+      });
+
+      els.ip.addEventListener('blur', function () {
+        const trimmed = els.ip.value.trim();
+        if (needsExtraction(trimmed) && extractIp(trimmed).best !== null) {
+          smartFill(trimmed);
+        } else if (needsExtraction(trimmed) && extractIp(trimmed).choices.length) {
+          smartFill(trimmed);
+        } else if (trimmed !== els.ip.value) {
+          els.ip.value = trimmed;
+          update();
+          persistIpFromState();
+        }
+      });
+
+      els.port.addEventListener('blur', function () {
+        if (app.portCheck && app.portCheck.ok && els.port.value !== app.portCheck.value) {
+          els.port.value = app.portCheck.value;
+          update();
+        }
+      });
+
+      els.path.addEventListener('blur', function () {
+        const cleaned = els.path.value.trim().replace(/^[\\/]+/, '');
+        if (cleaned !== els.path.value) {
+          els.path.value = cleaned;
+          update();
+        }
+      });
+
+      els.qrRetry.addEventListener('click', function () {
+        loadQrLibrary(true);
+      });
+
+      function init() {
+        const savedRaw = storageGet(IP_STORAGE_KEY);
+        if (savedRaw !== null && savedRaw !== undefined) {
+          const savedCheck = checkIp(String(savedRaw).trim());
+          if (savedCheck.persistable) {
+            els.ip.value = savedCheck.host;
+          } else {
+            storageRemove(IP_STORAGE_KEY);
+          }
+        }
+
+        setupTheme();
+        update();
+        loadQrLibrary(false);
+      }
+
+      init();
+    })();
+  </script>
+
+</body>
+</html>
